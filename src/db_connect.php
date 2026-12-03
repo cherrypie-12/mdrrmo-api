@@ -7,7 +7,6 @@ declare(strict_types=1);
 *
 * Requires DATABASE_URL in Render environment variables.
 */
-
 if (!function_exists('getDatabaseConnection')) {
    function getDatabaseConnection(): PDO
    {
