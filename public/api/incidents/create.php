@@ -9,7 +9,7 @@ declare(strict_types=1);
 * Creates the required PostGIS geom value from longitude/latitude.
 */
 header('Content-Type: application/json; charset=utf-8');
-header('Access-Control-Allow-Origin: https://mdrrmo-constituents-51es.hatchable.site');
+header('Access-Control-Allow-Origin: https://mdrrmo-constituents-zx4l.hatchable.site');
 header('Access-Control-Allow-Methods: POST, OPTIONS');
 header('Access-Control-Allow-Headers: Content-Type, Authorization');
 header('Access-Control-Max-Age: 86400');
