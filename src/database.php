@@ -48,7 +48,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
 }
 
 // Load the PostgreSQL connection helper.
-require_once __DIR__ . '/db_connection.php';
+require_once __DIR__ . '/../../src/db_connection.php';
 
 try {
    $pdo = getDatabaseConnection();
