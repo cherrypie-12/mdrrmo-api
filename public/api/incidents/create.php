@@ -39,7 +39,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 try {
    // db_connection.php is in the repository's src directory.
-   require_once __DIR__ . '/../../../src/db_connection.php';
+  require_once dirname(__DIR__, 2) . '/src/db_connection.php';
 
    if (!function_exists('getDatabaseConnection')) {
        throw new RuntimeException(
