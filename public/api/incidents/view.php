@@ -1,71 +1,195 @@
 <?php
+declare(strict_types=1);
 
-header('Content-Type: application/json');
+/**
+ * MDRRMO INCIDENT DETAILS API
+ * Municipality of Tomas Oppus, Southern Leyte
+ *
+ * GET /api/incidents/view.php?id=1
+ */
 
-require_once DIR . '/../../../src/database.php';
+header('Content-Type: application/json; charset=utf-8');
+header('Access-Control-Allow-Origin: *');
+header('Access-Control-Allow-Methods: GET, HEAD, OPTIONS');
+header('Access-Control-Allow-Headers: Content-Type, Authorization');
+header('Cache-Control: no-store');
+
+// JSON RESPONSE
+function incidentViewResponse(
+    int $statusCode,
+    array $payload
+): void {
+
+    http_response_code($statusCode);
+
+    if ($_SERVER['REQUEST_METHOD'] !== 'HEAD') {
+
+        echo json_encode(
+            $payload,
+            JSON_UNESCAPED_SLASHES |
+            JSON_UNESCAPED_UNICODE |
+            JSON_INVALID_UTF8_SUBSTITUTE
+        );
+    }
+
+    exit;
+}
+
+// HANDLE CORS PREFLIGHT
+if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
+
+    http_response_code(204);
+    exit;
+}
+
+// ALLOW GET AND HEAD
+if (!in_array(
+    $_SERVER['REQUEST_METHOD'],
+    ['GET', 'HEAD'],
+    true
+)) {
+    header('Allow: GET, HEAD, OPTIONS');
+
+    incidentViewResponse(405, [
+        'success' => false,
+        'message' => 'Method not allowed. Use GET.'
+    ]);
+}
 
 try {
 
-   if (!isset($_GET['id'])) {
+    // LOAD DATABASE CONNECTION
+    $databaseFile = __DIR__
+        . '/../../../src/db_connection.php';
 
-       http_response_code(400);
+    if (
+        !is_file($databaseFile) ||
+        !is_readable($databaseFile)
+    ) {
+        throw new RuntimeException(
+            'Database connection helper not found: '
+            . $databaseFile
+        );
+    }
 
-       echo json_encode([
-           'success' => false,
-           'message' => 'Incident ID is required.'
-       ]);
+    require_once $databaseFile;
 
-       exit;
-   }
+    // VALIDATE DATABASE CONNECTION FUNCTION
+    if (!function_exists('getDatabaseConnection')) {
+        throw new RuntimeException(
+            'getDatabaseConnection() is unavailable.'
+        );
+    }
 
-   $id = (int) $_GET['id'];
+    // VALIDATE INCIDENT ID
+    $incidentId = filter_var(
+        $_GET['id'] ?? $_GET['incident_id'] ?? null,
+        FILTER_VALIDATE_INT
+    );
 
-   $pdo = getDatabaseConnection();
+    if (
+        $incidentId === false ||
+        $incidentId === null ||
+        $incidentId <= 0
+    ) {
+        incidentViewResponse(400, [
+            'success' => false,
+            'message' => 'A valid incident ID is required.'
+        ]);
+    }
 
-   $sql = "
-       SELECT
-           id,
-           incident_type,
-           description,
-           latitude,
-           longitude,
-           status,
-           created_at
-       FROM incidents
-       WHERE id = :id
-   ";
+    // CONNECT TO POSTGRESQL
+    $pdo = getDatabaseConnection();
 
-   $stmt = $pdo->prepare($sql);
+    if (!$pdo instanceof PDO) {
+        throw new RuntimeException(
+            'Invalid PostgreSQL PDO connection.'
+        );
+    }
 
-   $stmt->execute([
-       ':id' => $id
-   ]);
+    // RETRIEVE INCIDENT DETAILS
+    $sql = "
+        SELECT
+            incident_id,
+            emergency_type,
+            description,
+            persons_affected,
+            latitude,
+            longitude,
+            gps_accuracy,
+            status,
+            reported_at,
+            updated_at
+        FROM public.emergency_incidents
+        WHERE incident_id = :incident_id
+        LIMIT 1
+    ";
 
-   $incident = $stmt->fetch();
+    $stmt = $pdo->prepare($sql);
 
-   if (!$incident) {
+    $stmt->bindValue(
+        ':incident_id',
+        $incidentId,
+        PDO::PARAM_INT
+    );
 
-       http_response_code(404);
+    $stmt->execute();
 
-       echo json_encode([
-           'success' => false,
-           'message' => 'Incident not found.'
-       ]);
+    $incident = $stmt->fetch(PDO::FETCH_ASSOC);
 
-       exit;
-   }
+    // INCIDENT NOT FOUND
+    if (!$incident) {
+        incidentViewResponse(404, [
+            'success' => false,
+            'message' => 'Incident not found.'
+        ]);
+    }
 
-   echo json_encode([
-       'success' => true,
-       'data' => $incident
-   ]);
+    // CONVERT INCIDENT ID
+    $incident['incident_id'] =
+        (int) $incident['incident_id'];
+
+    // CONVERT PERSONS AFFECTED
+    if ($incident['persons_affected'] !== null) {
+
+        $incident['persons_affected'] =
+            (int) $incident['persons_affected'];
+    }
+
+    // CONVERT GPS VALUES
+    foreach (
+        ['latitude', 'longitude', 'gps_accuracy']
+        as $field
+    ) {
+        if (
+            isset($incident[$field]) &&
+            is_numeric($incident[$field])
+        ) {
+            $incident[$field] =
+                (float) $incident[$field];
+        }
+    }
+
+    // SUCCESS RESPONSE
+    incidentViewResponse(200, [
+        'success' => true,
+        'message' => 'Incident retrieved successfully.',
+        'data' => $incident
+    ]);
 
 } catch (Throwable $e) {
 
-   http_response_code(500);
+    // LOG TECHNICAL ERRORS
+    error_log(
+        'MDRRMO VIEW INCIDENT ERROR: '
+        . get_class($e)
+        . ': '
+        . $e->getMessage()
+    );
 
-   echo json_encode([
-       'success' => false,
-       'message' => $e->getMessage()
-   ]);
+    // ERROR RESPONSE
+    incidentViewResponse(500, [
+        'success' => false,
+        'message' => 'Unable to retrieve incident details. Check the Render server logs.'
+    ]);
 }
