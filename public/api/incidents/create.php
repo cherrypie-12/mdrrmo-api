@@ -1,19 +1,9 @@
-
 <?php
 declare(strict_types=1);
 
 /**
  * MDRRMO EMERGENCY REPORTING API
  * Municipality of Tomas Oppus, Southern Leyte
- *
- * Endpoint:
- * POST /api/incidents/create.php
- *
- * Database:
- * PostgreSQL + PostGIS
- *
- * Requires:
- * DATABASE_URL in Render environment variables.
  */
 
 header('Content-Type: application/json; charset=utf-8');
